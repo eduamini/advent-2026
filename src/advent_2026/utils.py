@@ -12,29 +12,30 @@
 # standard library packages
 from pathlib import Path
 
-# local packages
-from advent_2026.exceptions import FileNotFound
+# ------------------------------------------------------------------------------------ #
+#   +-------------+
+#   |  CONSTANTS  |
+#   +-------------+
+RESOURCES = Path(__file__).resolve().parents[2] / "resources"
+"""Pointer to resources folder in root"""
 
 
 # ------------------------------------------------------------------------------------ #
-#   +--------------------------------------+
-#   |  FUNCTION: set_input_file(filename)  |
-#   +--------------------------------------+
-def set_input_file(filename: str) -> Path:
-    """Build file path and check it
+#   +---------------------------------+
+#   |  FUNCTION: readlines(filename)  |
+#   +---------------------------------+
+def readlines(filename: str, encoding: str = "utf-8", strip: bool = True) -> list[str]:
+    """Read file and return lines
 
     Args:
         filename (str): filename
 
     Returns:
-        Path: full resolved path
+        list[str]: file lines
     """
     # set and check path of file
-    input = (Path(__file__).resolve().parents[2] / "resources" / filename).resolve()
-    if not input.is_file():
-        raise FileNotFound("File does not exist.")
-
-    return input
+    lines = (RESOURCES / filename).read_text(encoding=encoding).splitlines()
+    return [line.strip() for line in lines] if strip else lines
 
 
 # ------------------------------------------------------------------------------------ #

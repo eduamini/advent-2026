@@ -11,13 +11,12 @@
 
 # standard library packages
 import argparse
+import random
 from collections.abc import Callable
 
-# external pakcages
-from pick import pick
-
 # local packages
-from advent_2026.constants import DAYS_RANGE, DAYS_ROUTER
+from advent_2026 import config
+from advent_2026.days import DAYS_RANGE, DAYS_ROUTER
 
 
 # ------------------------------------------------------------------------------------ #
@@ -27,32 +26,30 @@ from advent_2026.constants import DAYS_RANGE, DAYS_ROUTER
 def day_selector() -> Callable:
     """Codebase entrypoint and day solution selector."""
 
-    # build parser and set "day" argument
-    parser = argparse.ArgumentParser()
-    parser.add_argument("-d", "--day", type=int, required=False, default=None)
+    parser = argparse.ArgumentParser()  # build parser
+
+    # set arguments
+    parser.add_argument("-d", "--day", type=int, default=None)
+    parser.add_argument("-p", "--profile", action="store_true")
+    parser.add_argument("-r", "--rows", type=int, default=None)
 
     # parse argument
-    input_args: argparse.Namespace = parser.parse_args()
+    input_args = parser.parse_args()
 
-    # if day is not selected, build and run selector
-    if input_args.day == None:
-        # setup selector
-        title = "Please select a day"
-        options = ["Day " + str(number) for number in DAYS_RANGE]
-
-        # extract selected item
-        selected_day_tuple: tuple[str, int] = pick(options, title, indicator="->")
-        selected_day = next(
-            int(s) for s in selected_day_tuple[0].split() if s.isdigit()
-        )
+    # mutate the shared config module, not a local copy
+    if input_args.profile:
+        config.PROFILING = True
+    if input_args.rows is not None:
+        config.MAX_ROWS = input_args.rows
 
     # else use input args
-    else:
-        # check that day is in range
-        if input_args.day not in DAYS_RANGE:
+    if input_args.day:
+        if input_args.day not in DAYS_RANGE:  # check that day is in range
             raise ValueError("Input day not in range.")
         else:
             selected_day = input_args.day
+    else:
+        selected_day = random.choice(DAYS_RANGE)
 
     return DAYS_ROUTER[selected_day]  # return main function
 
@@ -62,7 +59,7 @@ def day_selector() -> Callable:
 #   |  FUNCTION: main()  |
 #   +--------------------+
 def main() -> None:
-    """Script entrypoint"""
+    """Entrypoint"""
     day_main = day_selector()  # select main
     day_main()  # run main
 
