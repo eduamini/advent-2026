@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from math import prod
 
 # local packages
-from advent_2026.profile import profile
+from advent_2026.profile import profile_simple
 from advent_2026.utils import readlines
 
 
@@ -34,7 +34,7 @@ class ContainerID:
 #   +--------------------+
 #   |  FUNCTION: main()  |
 #   +--------------------+
-@profile
+@profile_simple
 def main() -> None:
     """Day entrypoint"""
 

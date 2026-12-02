@@ -10,13 +10,15 @@
 #   +-----------+
 
 # standard library packages
+import functools
 import pstats
 import sys
+import time
 from collections.abc import Callable
 from functools import wraps
 from io import StringIO
 from profiling.tracing import Profile
-from typing import overload
+from typing import ParamSpec, TypeVar, overload
 
 # local packages
 from advent_2026 import config
@@ -64,7 +66,7 @@ def profile(
     *,
     profile_enabled: bool = True,
 ) -> MainFunc | Callable[[MainFunc], MainFunc]:
-    """Profile decorator fuctory
+    """Profile decorator factory
 
     Args:
         func (MainFunc | None, optional): main function. Defaults to None.
@@ -125,3 +127,53 @@ def profile(
         return decorator(func)
 
     return decorator  # used as @profile(...)
+
+
+P = ParamSpec("P")
+R = TypeVar("R")
+
+
+# ------------------------------------------------------------------------------------ #
+#   +----------------------------------+
+#   |  FUNCTION: profile_simple(func)  |
+#   +----------------------------------+
+@overload
+def profile_simple[**P, R](func: Callable[P, R], /) -> Callable[P, R]: ...
+@overload
+def profile_simple(
+    func: None = None,
+    /,
+    *,
+    label: str | None = None,
+    printer: Callable[[str], object] = print,
+) -> Callable[[Callable[P, R]], Callable[P, R]]: ...
+
+
+def profile_simple[**P, R](
+    func: Callable[P, R] | None = None,
+    /,
+    *,
+    label: str | None = None,
+    printer: Callable[[str], object] = print,
+) -> Callable[P, R] | Callable[[Callable[P, R]], Callable[P, R]]:
+    """Measure a function's elapsed time with time.perf_counter().
+
+    Usable as @timed or @timed(label="...", printer=logger.info).
+    """
+
+    def decorator(fn: Callable[P, R]) -> Callable[P, R]:
+        name = label or getattr(fn, "__qualname__", repr(fn))
+
+        @functools.wraps(fn)
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+            start = time.perf_counter()
+            try:
+                return fn(*args, **kwargs)
+            finally:
+                elapsed = time.perf_counter() - start
+                print()
+                printer(f"{name} took {elapsed * 1000:.3f} ms")
+
+        return wrapper
+
+    return decorator(func) if func is not None else decorator

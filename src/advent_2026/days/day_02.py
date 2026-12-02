@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 
 # local packages
-from advent_2026.profile import profile
+from advent_2026.profile import profile_simple
 from advent_2026.utils import readlines
 
 # ------------------------------------------------------------------------------------ #
@@ -121,7 +121,7 @@ def compute_rearranged_instructions(
 #   +--------------------+
 #   |  FUNCTION: main()  |
 #   +--------------------+
-@profile
+@profile_simple
 def main() -> None:
     """Day entrypoint"""
 
