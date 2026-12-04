@@ -10,13 +10,106 @@
 #   +-----------+
 
 # standard library packages
-import itertools
-import re
 from dataclasses import dataclass, field
 
 # local packages
-from advent_2026.profile import profile_simple
-from advent_2026.utils import ceil, readlines
+from advent_2026.profile import profile
+from advent_2026.utils import readlines
+
+
+# ------------------------------------------------------------------------------------ #
+#   +--------------------+
+#   |  CLASS: KnownChar  |
+#   +--------------------+
+@dataclass
+class Char:
+    index: int
+    char: str
+
+    def __hash__(self) -> int:
+        return hash(f"{self.index}{self.char}")
+
+
+# ------------------------------------------------------------------------------------ #
+#   +----------------+
+#   |  CLASS: Chunk  |
+#   +----------------+
+@dataclass
+class Chunk:
+    """Chunk of indexed chars"""
+
+    raw: str
+    _chars: set[Char] = field(init=False)
+
+    #   +-----------------------+
+    #   |  __post_init__(self)  |
+    #   +-----------------------+
+    def __post_init__(self) -> None:
+        """Post constructor"""
+        self._chars = {
+            Char(index, char) for index, char in enumerate(self.raw) if char != "?"
+        }
+
+    #   +-----------------+
+    #   |  __len__(self)  |
+    #   +-----------------+
+    def __len__(self) -> int:
+        """Len override
+
+        Returns:
+            int: length of chunk
+        """
+        return len(self.raw)
+
+    #   +-----------------------+
+    #   |  __eq__(self, other)  |
+    #   +-----------------------+
+    def __eq__(self, other: object) -> bool:
+        """Equality override
+
+        Args:
+            other (Chunk): other chunk
+
+        Returns:
+            bool: are they equal
+        """
+        if not isinstance(other, Chunk):  # make type checker happy
+            raise NotImplementedError
+        return self._chars == other._chars  # compare sets
+
+    #   +------------------------------+
+    #   |  is_compatible(self, other)  |
+    #   +------------------------------+
+    def is_compatible(self, other: Chunk) -> bool:
+        """Check compatibility based on index
+
+        Args:
+            other (Chunk): other chunk
+
+        Returns:
+            bool: compatibility based on index
+        """
+        new_chars = other._chars - self._chars
+        return not any(
+            new_char.index in [char.index for char in self._chars]
+            for new_char in new_chars
+        )
+
+    #   +----------------------+
+    #   |  merge(self, other)  |
+    #   +----------------------+
+    def merge(self, other: Chunk) -> None:
+        """Merge two chunks
+
+        Args:
+            other (Chunk): other chunk to merge
+        """
+        new_chars = other._chars - self._chars
+
+        # insert in list
+        for char in new_chars:
+            self.raw = self.raw[: char.index] + char.char + self.raw[char.index + 1 :]
+            self._chars.add(char)
 
 
 # ------------------------------------------------------------------------------------ #
@@ -29,9 +122,8 @@ class Instruction:
     #   |  properties  |
     #   +--------------+
     raw: str  # raw input string (right stripped)
-    found_patterns: list[str] = field(default_factory=list)  # found repeating patterns
-    _unkown_indices: list[int] = field(init=False)  # indices of unkown chars
     _available_chars: set[str] = field(init=False)  # set of available chars
+    _dim: int = 0
 
     #   +-----------------------+
     #   |  __post_init__(self)  |
@@ -41,104 +133,63 @@ class Instruction:
 
         # build available chars and unkown indices from raw
         self._available_chars = set(self.raw) - {"?"}
-        self._unkown_indices = (
-            [match.start() for match in re.finditer(r"\?", self.raw)]
-            if "?" in self.raw
-            else []
-        )
+        self._dim = self._test_dimensions()  # test increasing dimensions
 
-        # check groups of known chars, and if zero or one stop early
-        groups = list(filter(lambda string: string, self.raw.split("?")))
-        if len(groups) == 0:
-            self.found_patterns.append("r")
-        elif len(groups) == 1:
-            self.found_patterns.extend(
-                [self._find_smallest_pattern_from_start(groups.pop())]
-            )
+    #   +--------------------------+
+    #   |  _test_dimensions(self)  |
+    #   +--------------------------+
+    def _test_dimensions(self) -> int:
 
-        else:
-            all_possible_strings = self._unkown_combinatorics()
-            self.found_patterns.extend(
-                [
-                    self._find_smallest_pattern_from_start(elem)
-                    for elem in all_possible_strings
-                ]
-            )
+        # if string is just '?', set dimension to 1
+        if self._available_chars == 0:
+            return 1
 
-    #   +---------------------------------------------+
-    #   |  _find_smallest_pattern_from_start(string)  |
-    #   +---------------------------------------------+
-    def _find_smallest_pattern_from_start(self, string: str) -> str:
-        """Find smallest repeating pattern in string (from start)
-
-        Args:
-            string (str): input string
-            min_pattern_length (int): minimum pattern size
-
-        Returns:
-            str: smallest pattern
-        """
-        # early stop if string and available chars are equal
-        if len(self._available_chars) == len(string):
-            return string
-
-        # iterate lengths of substrings
-        for substring_width in range(len(self._available_chars), len(string) + 1):
-            pattern = string[:substring_width]  # extract substring pattern
-
-            # create patterned string
-            patterned_string = (pattern * ceil(len(string), substring_width))[
-                : len(string)
+        # test growing chunks
+        for chunk_width in range(max(len(self._available_chars), 1), len(self.raw) + 1):
+            # chunkify string
+            chunks = [
+                Chunk(self.raw[index : index + chunk_width].ljust(chunk_width, "?"))
+                for index in range(0, len(self.raw), chunk_width)
             ]
 
-            # if match, break loop
-            if patterned_string == string:
-                break
+            # build chunk progressively
+            current_chunk = chunks[0]  # extract first chunk and iterate from next
+            for next_chunk in chunks[1:]:
+                # if chunks are equal, continue
+                if current_chunk == next_chunk:
+                    continue
+                # if chunks are compatible, merge them
+                if current_chunk != next_chunk and current_chunk.is_compatible(
+                    next_chunk
+                ):
+                    current_chunk.merge(next_chunk)
+                    continue
 
-        return pattern
+                # if chunks are not compatible
+                else:
+                    break
 
-    #   +-------------------------------------------------------------+
-    #   |  fill_spots(string, unkown_chars_indices, available_chars)  |
-    #   +-------------------------------------------------------------+
-    def _unkown_combinatorics(self) -> list[str]:
-        """Find all possible strings given the unkowns and the available set of chars
+            else:
+                return len(current_chunk)
 
-        Returns:
-            list[str]: list of all possible combinations
-        """
-        string_list = list(self.raw)  # convert string to list
-        combined_strings = []  # init empty string of possible combinations
-
-        # iterate over possible combinations
-        for unkown_combination in itertools.product(
-            "".join(self._available_chars), repeat=len(self._unkown_indices)
-        ):
-            # iterate over current combination to build combined string
-            for index, unkown_chars in zip(self._unkown_indices, unkown_combination):
-                string_list[index] = unkown_chars  # substitute chars
-
-            combined_strings.append("".join(string_list))  # append combined string
-
-        return combined_strings  # return list of combined strings
+        return len(current_chunk)
 
 
 # ------------------------------------------------------------------------------------ #
 #   +--------------------+
 #   |  FUNCTION: main()  |
 #   +--------------------+
-@profile_simple
+@profile
 def main() -> None:
     """Day entrypoint"""
 
     # init problem, discard right side of string
-    instructions = [Instruction(line.rstrip("?")) for line in readlines("day_04.txt")]
-    first_star = sum(
-        [
-            min([len(pattern) for pattern in instruction.found_patterns])
-            for instruction in instructions
-        ]
-    )
+    lines = readlines("day_04.txt")
+
+    # solve instructions
+    instructions = [Instruction(line) for line in lines]
+    big_instruction = Instruction("".join([line for line in lines]))
 
     # print stars
-    print(f"First star: {first_star}")
-    print(f"Second star: {2}")
+    print(f"First star: {sum(instruction._dim for instruction in instructions)}")
+    print(f"Second star: {big_instruction._dim}")
