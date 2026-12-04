@@ -80,11 +80,8 @@ class Coord:
         Returns:
             Coord: rotated coordinate
         """
-        temp_x_pos = self.x  # store temporary int
-
         # invert and negate
-        self.x = self.y
-        self.y = -temp_x_pos
+        self.x, self.y = self.y, -self.x
 
         return self  # return self
 
@@ -237,15 +234,8 @@ class SquareSearch:
 def main() -> None:
     """Day entrypoint"""
 
-    # init problem
-    input = readlines("day_03.txt")
-
-    # build grid of coords
-    grid = Grid(input)
-
     # build search object and perform grid search
-    search = SquareSearch(grid)
-    found_squares = search.search_grid()
+    found_squares = SquareSearch(Grid(readlines("day_03.txt"))).search_grid()
 
     # print stars
     print(

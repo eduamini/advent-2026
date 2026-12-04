@@ -52,3 +52,20 @@ def argmax(nums: list[int]) -> int:
         int: argmax
     """
     return max(range(len(nums)), key=nums.__getitem__)
+
+
+# ------------------------------------------------------------------------------------ #
+#   +---------------------------+
+#   |  FUNCTION: ceildiv(a, b)  |
+#   +---------------------------+
+def ceil(a: int, b: int) -> int:
+    """Opposite floor ceil division, ceil(a / b)
+
+    Args:
+        a (int): numerator
+        b (int): denominator
+
+    Returns:
+        int: ceil division
+    """
+    return -(a // -b)
